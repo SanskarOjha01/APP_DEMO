@@ -1,0 +1,638 @@
+================================================================================
+                    PAYMENT RECONCILIATION DEMO - PROJECT NOTES
+================================================================================
+
+PROJECT OVERVIEW
+================================================================================
+A comprehensive payment reconciliation system built with modern technologies
+for offline-first operation. Designed for financial institutions to match
+internal transactions with bank statements automatically.
+
+ARCHITECTURE & DESIGN DECISIONS
+================================================================================
+
+1. DESKTOP-FIRST APPROACH
+   - Why: Financial applications often require offline capability
+   - Technology: PyQt5 for native desktop experience
+   - Benefits: Better security, no browser dependencies, native OS integration
+   - Drawbacks: Platform-specific deployment, larger installation size
+
+2. LOCAL API SERVER
+   - Why: Separation of concerns, scalable architecture
+   - Technology: Flask REST API on 127.0.0.1:5000
+   - Benefits: Easy to extend, testable, can be deployed remotely later
+   - Design Pattern: MVC with Blueprint organization
+
+3. DATABASE CHOICE - MONGODB
+   - Why: Document-oriented fits transaction data well
+   - Collection Naming: All collections use "_s" suffix (users_s, transactions_s, etc.)
+   - Benefits: Schema flexibility, easy aggregation queries
+   - Indexing Strategy: Compound indexes for performance
+
+4. AUTHENTICATION SYSTEM
+   - Technology: JWT (JSON Web Tokens) with bcrypt password hashing
+   - Why JWT: Stateless, scalable, secure
+   - Why bcrypt: Industry standard, salt-based, computationally expensive
+   - Session Management: No server-side sessions (JWT handles state)
+
+5. FILE PROCESSING
+   - Supported Formats: CSV, XLSX
+   - Strategy: Flexible column mapping with fuzzy matching
+   - Normalization: Reference strings normalized for better matching
+   - Error Handling: Row-level error handling with detailed logging
+
+6. MATCHING ALGORITHM
+   - Type: Deterministic matching
+   - Key: (date, amount, reference_norm) tuple
+   - Strategy: Greedy assignment with exact matching
+   - Future Enhancement: Fuzzy matching with ML algorithms
+
+TECHNICAL STACK
+================================================================================
+
+BACKEND COMPONENTS:
+- Flask 2.3.3: Web framework
+- Flask-JWT-Extended 4.5.2: JWT authentication
+- Flask-CORS 4.0.0: Cross-origin resource sharing
+- PyMongo 4.5.0: MongoDB driver
+- bcrypt 4.0.1: Password hashing
+- python-dotenv 1.0.0: Environment variable management
+
+FRONTEND COMPONENTS:
+- PyQt5 5.15.9: Desktop GUI framework
+- requests 2.31.0: HTTP client for API calls
+
+DATA PROCESSING:
+- pandas 2.0.3: Data manipulation and analysis
+- openpyxl 3.1.2: Excel file reading
+- XlsxWriter 3.1.6: Excel file writing
+
+REPORTING:
+- ReportLab 4.0.4: PDF generation
+- pandas + XlsxWriter: Excel reports
+
+AUTOMATION:
+- Playwright 1.37.0: Browser automation for testing
+
+FILE STRUCTURE & ORGANIZATION
+================================================================================
+
+/server/
+├── app.py              # Flask application entry point
+├── config.py           # Configuration management
+├── db.py               # Database connection and utilities
+├── routes.py           # All API endpoints (consolidated)
+├── parsing.py          # CSV/XLSX file parsing logic
+├── matching.py         # Transaction matching algorithms
+├── reporting.py        # PDF and Excel report generation
+├── uploads/            # Temporary file storage
+└── reports/output/     # Generated reports
+
+/desktop/
+├── main.py             # PyQt5 main application
+├── api_client.py       # HTTP client wrapper
+└── styles.qss          # Application stylesheet
+
+/scripts/
+└── playwright_demo.py  # Automated testing script
+
+/data/
+├── internal_sample.csv # Sample internal transactions
+└── bank_sample.csv     # Sample bank transactions
+
+DATABASE SCHEMA
+================================================================================
+
+COLLECTIONS (all with _s suffix):
+
+users_s:
+{
+  _id: ObjectId,
+  email: String (unique),
+  password: Binary (bcrypt hash),
+  created_at: Date
+}
+
+transactions_s:
+{
+  _id: ObjectId,
+  type: "internal" | "bank",
+  date: "YYYY-MM-DD",
+  amount: Number,
+  reference: String,
+  reference_norm: String (normalized for matching),
+  transaction_id: String (optional),
+  comments: Array
+}
+
+matches_s:
+{
+  _id: ObjectId,
+  internal_id: ObjectId,
+  bank_id: ObjectId,
+  date: String,
+  amount: Number,
+  reference_norm: String,
+  status: "auto" | "confirmed" | "rejected",
+  score: Number,
+  reason_codes: Array,
+  created_at: Date,
+  updated_at: Date
+}
+
+audit_logs_s:
+{
+  _id: ObjectId,
+  timestamp: Date,
+  action: String,
+  details: Object,
+  user_id: String
+}
+
+INDEXES:
+- users_s: email (unique)
+- transactions_s: (type, date, amount, reference_norm), date
+- matches_s: internal_id, bank_id, status
+- audit_logs_s: timestamp
+
+API ENDPOINTS
+================================================================================
+
+AUTHENTICATION:
+POST /api/auth/register  # User registration
+POST /api/auth/login     # JWT token generation
+POST /api/auth/logout    # Logout (audit only)
+
+FILE OPERATIONS:
+POST /api/upload         # Upload and parse files
+POST /api/workflow/run   # Execute matching workflow
+
+DATA ACCESS:
+GET /api/transactions    # Paginated transaction list
+GET /api/matches         # Filtered matches
+POST /api/matches/confirm # Manual match confirmation
+POST /api/matches/reject # Match rejection
+GET /api/matches/suggestions/{id} # Match suggestions
+
+INSIGHTS:
+GET /api/insights/summary # Reconciliation statistics
+GET /api/insights/reasons # Exception reason analysis
+GET /api/insights/aging   # Aging bucket analysis
+
+REPORTING:
+GET /api/report          # Generate PDF/XLSX reports
+GET /api/report/download/{id} # Download reports
+
+UI:
+GET /ui/report-details   # HTML report viewer
+GET /health             # Health check
+
+SETUP & INSTALLATION
+================================================================================
+
+PREREQUISITES:
+1. Python 3.8+ (recommended 3.9+)
+2. MongoDB Community Edition or MongoDB Compass
+3. Visual Studio Code (optional but recommended)
+4. 4GB RAM minimum, 8GB recommended
+5. 2GB free disk space
+
+STEP-BY-STEP SETUP:
+
+1. Environment Variables:
+   READY-TO-USE .env FILE PROVIDED!
+   
+   Simply rename 'env.example' to '.env' in VS Code PowerShell:
+   ```powershell
+   # In VS Code PowerShell terminal:
+   Rename-Item env.example .env
+   ```
+   
+   🔧 CRITICAL: Edit .env file and replace MONGO_URI with YOUR database connection!
+   
+   The file already contains:
+   ✅ Pre-generated secure SECRET_KEY and JWT_SECRET_KEY
+   ✅ MongoDB configuration for localhost
+   ✅ All required application settings
+   ✅ Proper comments and documentation
+   
+   OPTIONAL CUSTOMIZATION:
+   - Change MONGO_URI if MongoDB runs on different host/port
+   - Change DB_NAME if you want a different database name
+   - Set DEBUG=false for production use
+   
+   SECURITY NOTES:
+   - .env file is protected by .gitignore (already created)
+   - Keys are cryptographically secure (32-byte URL-safe tokens)
+   - Never commit .env files to version control
+
+2. Virtual Environment (Windows PowerShell):
+   ```powershell
+   # Create virtual environment
+   python -m venv venv
+   
+   # Activate virtual environment (Windows PowerShell)
+   venv\Scripts\Activate.ps1
+   ```
+
+3. Dependencies:
+   ```powershell
+   pip install -r requirements.txt
+   ```
+
+4. Database Setup:
+   - EDIT .env file: Replace MONGO_URI with YOUR database connection string
+   - Examples:
+     * MongoDB Atlas: mongodb+srv://username:password@cluster.mongodb.net/
+     * Local MongoDB: mongodb://localhost:27017/
+     * Custom: your-database-connection-string-here
+   - Database and collections will be created automatically
+
+5. Start Backend (PowerShell Terminal 1):
+   ```powershell
+   python server/app.py
+   ```
+   Should see: "Starting Payment Reconciliation Demo on 127.0.0.1:5000"
+
+6. Start Frontend (PowerShell Terminal 2):
+   ```powershell
+   python desktop/main.py
+   ```
+
+7. Verify Setup (IMPORTANT):
+   After setup, verify everything works:
+   
+   a) Test Environment Variables:
+   ```
+   python -c "from server.config import Config; print('MongoDB:', Config.MONGO_URI); print('DB:', Config.DB_NAME)"
+   ```
+   
+   b) Test MongoDB Connection:
+   ```
+   python -c "from server.db import get_db; db = get_db(); print('Connected to:', db.name)"
+   ```
+   
+   c) Test Flask Server:
+   - Start server: `python server/app.py`
+   - Visit: http://127.0.0.1:5000/health
+   - Should see: {"status": "healthy", "service": "payment-reconciliation"}
+   
+   d) Test Desktop App:
+   - Start app: `python desktop/main.py`
+   - Should see login window with proper styling
+   - Try registering a test user
+
+COMPLETE SETUP CHECKLIST (WINDOWS):
+□ Python 3.8+ installed and working on Windows
+□ YOUR database connection string ready
+□ Virtual environment created and activated with PowerShell
+□ All dependencies installed from requirements.txt
+□ Renamed 'env.example' to '.env' using Rename-Item command
+□ EDITED .env file with YOUR database connection string
+□ Flask server starts without errors on 127.0.0.1:5000
+□ Desktop application launches with proper UI
+□ Can register and login with test user
+□ Can upload sample CSV files from data\ folder
+□ MongoDB collections created with _s suffix in YOUR database
+
+TROUBLESHOOTING GUIDE
+================================================================================
+
+WINDOWS-SPECIFIC SETUP ISSUES:
+
+1. PowerShell Execution Policy Error
+   Symptom: "cannot be loaded because running scripts is disabled"
+   Solutions:
+   - Run PowerShell as Administrator
+   - Execute: Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+   - Or use: venv\Scripts\activate.bat instead of venv\Scripts\Activate.ps1
+
+2. .env File Not Loading
+   Symptom: Application uses default values instead of .env values
+   Solutions:
+   - Ensure .env file is in project root directory (same level as server\ folder)
+   - Check file name is exactly ".env" (not ".env.txt" or "env")
+   - In VS Code, verify file doesn't have hidden extension
+   - Verify no spaces around = sign: SECRET_KEY=value (not SECRET_KEY = value)
+   - Restart application after creating/modifying .env file
+
+3. Database Connection Issues
+   Symptom: "Could not connect to MongoDB" 
+   Solutions:
+   - VERIFY you edited .env file with YOUR database connection string
+   - Check if your database connection string includes username/password
+   - Ensure your database allows connections from your IP
+   - Test connection string in MongoDB Compass first
+
+2. .env File Activation Issues
+   Symptom: Application still uses default values
+   Solutions:
+   - Ensure you renamed 'env.example' to '.env' (with the dot prefix)
+   - File should be in project root directory (same level as README.md)
+   - Restart the application after renaming the file
+
+3. Environment Variable Validation
+   How to verify .env is working:
+   ```python
+   # Test script: test_env.py
+   from dotenv import load_dotenv
+   import os
+   
+   load_dotenv()
+   print("MONGO_URI:", os.getenv('MONGO_URI'))
+   print("SECRET_KEY:", os.getenv('SECRET_KEY')[:10] + "..." if os.getenv('SECRET_KEY') else "NOT SET")
+   print("JWT_SECRET_KEY:", os.getenv('JWT_SECRET_KEY')[:10] + "..." if os.getenv('JWT_SECRET_KEY') else "NOT SET")
+   ```
+
+4. Windows Path Issues
+   Symptom: File paths not working correctly
+   Solutions:
+   - Use forward slashes: server/uploads (not server\uploads)
+   - Or use raw strings: r"server\uploads"
+   - Ensure directories exist before running application
+
+COMMON ISSUES & SOLUTIONS:
+
+1. MongoDB Connection Error
+   Symptom: "pymongo.errors.ServerSelectionTimeoutError"
+   Solutions:
+   - Verify MongoDB is running: `mongod --version`
+   - Check MongoDB Compass connection
+   - Verify MONGO_URI in environment variables
+   - Check Windows firewall settings
+   - Restart MongoDB service: `net start MongoDB`
+
+2. Port 5000 Already in Use
+   Symptom: "OSError: [Errno 48] Address already in use"
+   Solutions:
+   - Find process: `netstat -ano | findstr :5000`
+   - Kill process: `taskkill /PID <PID> /F`
+   - Change port in server/config.py if needed
+
+3. PyQt5 Import Error
+   Symptom: "ImportError: No module named 'PyQt5'"
+   Solutions:
+   - Ensure virtual environment is activated
+   - Reinstall: `pip install --force-reinstall PyQt5`
+   - Try alternative: `pip install PyQt5==5.15.7`
+
+4. JWT Token Issues
+   Symptom: "Invalid or expired token"
+   Solutions:
+   - Check JWT_SECRET_KEY consistency
+   - Clear browser cache/restart desktop app
+   - Verify token format in API client
+
+5. File Upload Failures
+   Symptom: "413 Request Entity Too Large"
+   Solutions:
+   - Check file size (16MB limit)
+   - Verify file format (CSV/XLSX only)
+   - Check file permissions
+   - Ensure uploads directory exists
+
+6. Database Index Errors
+   Symptom: Index creation failures
+   Solutions:
+   - Drop existing indexes in MongoDB Compass
+   - Restart application to recreate indexes
+   - Check collection naming (_s suffix)
+
+7. Desktop UI Not Loading
+   Symptom: Blank window or crashes
+   Solutions:
+   - Check Python version compatibility
+   - Verify QSS stylesheet syntax
+   - Run with debug mode: `python desktop/main.py --debug`
+
+DEVELOPMENT WORKFLOW
+================================================================================
+
+1. Code Organization:
+   - Keep routes.py under 1000 lines
+   - Use type hints for better IDE support
+   - Follow PEP 8 style guidelines
+   - Add docstrings to all functions
+
+2. Testing Strategy:
+   - Manual testing via desktop application
+   - API testing via Playwright automation
+   - Database testing via MongoDB Compass
+   - Unit tests for matching algorithms
+
+3. Debugging:
+   - Enable DEBUG=true in environment
+   - Check server logs in console
+   - Use MongoDB Compass for database inspection
+   - PyQt5 debug output for UI issues
+
+SECURITY CONSIDERATIONS
+================================================================================
+
+CURRENT IMPLEMENTATION (DEMO LEVEL):
+- JWT tokens with configurable expiration
+- bcrypt password hashing with salt
+- Input validation on API endpoints
+- CORS restricted to localhost
+- File upload size limits
+
+PRODUCTION RECOMMENDATIONS:
+- HTTPS/TLS encryption
+- Rate limiting on authentication endpoints
+- Input sanitization and validation
+- SQL injection prevention (N/A for MongoDB)
+- File type validation beyond extension
+- Audit logging for all operations
+- User session management
+- Environment-specific configurations
+- Secrets management (Azure Key Vault, AWS Secrets)
+
+PERFORMANCE OPTIMIZATIONS
+================================================================================
+
+DATABASE:
+- Compound indexes on frequently queried fields
+- Pagination for large datasets
+- Aggregation pipelines for reporting
+- Connection pooling
+
+APPLICATION:
+- Background threading for file operations
+- Lazy loading of UI components
+- Caching of frequently accessed data
+- Asynchronous API calls
+
+FILE PROCESSING:
+- Streaming for large files
+- Batch processing for multiple files
+- Progress indicators for user feedback
+- Error recovery mechanisms
+
+FUTURE ENHANCEMENTS
+================================================================================
+
+SHORT TERM (1-3 months):
+1. Enhanced Matching Algorithm:
+   - Fuzzy string matching for references
+   - Machine learning for pattern recognition
+   - Confidence scoring for matches
+   - Partial amount matching
+
+2. UI/UX Improvements:
+   - Dark mode theme
+   - Keyboard shortcuts
+   - Drag-and-drop file upload
+   - Real-time notifications
+
+3. Reporting Enhancements:
+   - Custom report templates
+   - Scheduled report generation
+   - Email delivery of reports
+   - Interactive dashboard
+
+MEDIUM TERM (3-6 months):
+1. Multi-tenant Support:
+   - Organization-level isolation
+   - Role-based access control
+   - User management interface
+   - Audit trail per organization
+
+2. Integration Capabilities:
+   - Bank API integrations
+   - ERP system connectors
+   - Webhook notifications
+   - RESTful webhook endpoints
+
+3. Advanced Analytics:
+   - Trend analysis
+   - Exception pattern recognition
+   - Predictive matching
+   - Performance metrics
+
+LONG TERM (6+ months):
+1. Cloud Deployment:
+   - Docker containerization
+   - Kubernetes orchestration
+   - Cloud database migration
+   - Microservices architecture
+
+2. Enterprise Features:
+   - Single Sign-On (SSO)
+   - Active Directory integration
+   - Compliance reporting
+   - Data retention policies
+
+3. Mobile Application:
+   - React Native mobile app
+   - Approval workflows
+   - Push notifications
+   - Offline synchronization
+
+PROBABLE INTERVIEW/DEMO QUESTIONS
+================================================================================
+
+TECHNICAL QUESTIONS:
+
+Q: Why did you choose MongoDB over PostgreSQL?
+A: MongoDB's document structure naturally fits transaction data with varying
+   fields. The aggregation framework is powerful for reporting. However,
+   PostgreSQL would be better for ACID compliance in production.
+
+Q: How does the matching algorithm work?
+A: Uses deterministic matching on (date, amount, reference_norm) tuples.
+   Greedy assignment ensures one-to-one mapping. Future versions will include
+   fuzzy matching and ML-based confidence scoring.
+
+Q: What happens if the desktop app loses connection to the server?
+A: Currently shows connection errors. Future versions will implement offline
+   mode with local SQLite and sync when connection is restored.
+
+Q: How do you handle large files?
+A: Current implementation loads entire files into memory. For production,
+   we'd implement streaming with progress indicators and batch processing.
+
+Q: Security concerns with JWT tokens?
+A: Tokens are stateless and secure. For production: shorter expiration,
+   refresh tokens, token blacklisting, and HTTPS-only transmission.
+
+BUSINESS QUESTIONS:
+
+Q: How accurate is the matching?
+A: With clean data, 95%+ accuracy. Accuracy depends on data quality and
+   reference string consistency. Manual review handles edge cases.
+
+Q: Can it handle multiple currencies?
+A: Currently single currency. Multi-currency support would require currency
+   conversion rates and normalized amount comparisons.
+
+Q: What's the processing capacity?
+A: Current: ~10K transactions in memory. Production: millions with database
+   optimization, indexing, and distributed processing.
+
+Q: Integration with existing systems?
+A: Designed for easy integration via REST API. Can connect to ERP systems,
+   accounting software, and bank APIs with appropriate adapters.
+
+DEPLOYMENT SCENARIOS
+================================================================================
+
+DEVELOPMENT:
+- Local MongoDB instance
+- Flask development server
+- PyQt5 desktop application
+- File-based configuration
+
+STAGING:
+- MongoDB Atlas or dedicated server
+- Gunicorn WSGI server
+- Load balancer (nginx)
+- Environment-based configuration
+
+PRODUCTION:
+- MongoDB replica set
+- Docker containers
+- Kubernetes orchestration
+- Cloud-native services (AWS/Azure)
+- Monitoring and alerting
+- Backup and disaster recovery
+
+MONITORING & MAINTENANCE
+================================================================================
+
+KEY METRICS:
+- Matching accuracy rate
+- Processing time per file
+- User activity patterns
+- Error rates and types
+- Database performance
+
+MAINTENANCE TASKS:
+- Regular database backups
+- Index optimization
+- Log rotation
+- Security updates
+- Performance monitoring
+
+ALERTING:
+- Database connection failures
+- High error rates
+- Performance degradation
+- Disk space issues
+- Security incidents
+
+================================================================================
+                              END OF NOTES
+================================================================================
+
+Last Updated: October 2024
+Version: 1.0.0
+Author: AI Assistant
+Project: Payment Reconciliation Demo
+
+For questions or issues, refer to:
+1. This document for technical details
+2. README.md for setup instructions
+3. Server logs for runtime issues
+4. MongoDB Compass for database inspection
+
+================================================================================

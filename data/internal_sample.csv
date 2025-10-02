@@ -1,0 +1,21 @@
+date,amount,reference,transaction_id
+2024-01-15,1250.00,Payment to Supplier ABC Ltd,INT001
+2024-01-16,750.50,Office supplies purchase,INT002
+2024-01-17,2100.00,Monthly rent payment,INT003
+2024-01-18,450.25,Utilities bill payment,INT004
+2024-01-19,3200.00,Equipment purchase Dell Inc,INT005
+2024-01-20,125.75,Software subscription renewal,INT006
+2024-01-22,850.00,Consultant fees - Project Alpha,INT007
+2024-01-23,1500.00,Marketing campaign payment,INT008
+2024-01-24,675.30,Travel expenses reimbursement,INT009
+2024-01-25,2250.00,Insurance premium payment,INT010
+2024-01-26,380.90,Phone bill payment,INT011
+2024-01-29,1100.00,Legal services invoice,INT012
+2024-01-30,925.45,Maintenance contract renewal,INT013
+2024-02-01,1750.00,Salary payment - Employee 001,INT014
+2024-02-02,540.20,Catering services for meeting,INT015
+2024-02-05,2800.00,Inventory purchase - Raw materials,INT016
+2024-02-06,195.75,Parking fees monthly,INT017
+2024-02-07,1425.60,IT support services,INT018
+2024-02-08,760.00,Training course fees,INT019
+2024-02-09,3500.00,Equipment lease payment,INT020
